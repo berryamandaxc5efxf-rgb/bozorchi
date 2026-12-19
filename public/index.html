@@ -105,6 +105,7 @@ h3{margin:8px 0}
     <select class="f" id="sCat"></select>
     <input class="f" id="sEmoji" placeholder="Rasm (emoji, masalan 👟)" maxlength="4">
     <input class="f" id="sShop" placeholder="Do'kon nomi">
+    <input class="f" id="sTg" placeholder="Telegram chat ID (buyurtma xabari uchun)">
     <textarea class="f" id="sDesc" rows="3" placeholder="Tavsif"></textarea>
     <button class="btn" onclick="addProduct()">Mahsulotni joylash</button>
   </div>
@@ -144,7 +145,7 @@ let products=[
 ];
 let cart={},favs=[],orders=[],cat="Hammasi";
 const ls={get(k,d){try{const v=localStorage.getItem('bz_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bz_'+k,JSON.stringify(v))}catch(e){}}};
-products=products.concat(ls.get('extra',[]));cart=ls.get('cart',{});favs=ls.get('favs',[]);orders=ls.get('orders',[]);
+fetch('/api/products').then(r=>r.json()).then(l=>{products=products.concat(l);renderShops();renderGrid()}).catch(()=>{});cart=ls.get('cart',{});favs=ls.get('favs',[]);orders=ls.get('orders',[]);
 const fmt=n=>n.toLocaleString('ru-RU').replace(/,/g,' ')+" so'm";
 const $=id=>document.getElementById(id);
 function save(){ls.set('cart',cart);ls.set('favs',favs);ls.set('orders',orders)}
@@ -206,7 +207,7 @@ function checkout(){$('sheet').innerHTML=`<button class="x" onclick="closeM()">�
 
 function placeOrder(){const n=$('oName').value.trim(),ph=$('oPhone').value.trim(),a=$('oAddr').value.trim();
 if(!n||!ph||!a){toast("Barcha maydonlarni to'ldiring");return}
-const t=total();orders.unshift({no:Math.floor(100000+Math.random()*900000),items:{...cart},t:t+(t>=200000?0:20000),pay:$('oPay').value,date:new Date().toLocaleString('ru-RU'),n,a});
+const t=total();fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:cart,n,ph,a,pay:$('oPay').value})}).catch(()=>{});orders.unshift({no:Math.floor(100000+Math.random()*900000),items:{...cart},t:t+(t>=200000?0:20000),pay:$('oPay').value,date:new Date().toLocaleString('ru-RU'),n,a});
 cart={};save();badge();closeM();renderCart();renderOrders();go('orders');toast("Buyurtma qabul qilindi 🎉")}
 
 function renderOrders(){$('orderList').innerHTML=orders.length?orders.map(o=>`<div class="order"><b>№${o.no}</b> · ${o.date}<br>
@@ -218,7 +219,7 @@ function renderFav(){const l=products.filter(p=>favs.includes(p.id));$('favGrid'
 function addProduct(){const n=$('sName').value.trim(),p=+$('sPrice').value;
 if(!n||!p){toast("Nom va narxni kiriting");return}
 const np={id:Date.now(),n,p,o:+$('sOld').value||0,c:$('sCat').value,e:$('sEmoji').value||'📦',s:$('sShop').value||"Mening do'konim",r:5,rv:0,d:$('sDesc').value||''};
-products.push(np);const ex=ls.get('extra',[]);ex.push(np);ls.set('extra',ex);
+products.push(np);fetch('/api/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...np,tg:$('sTg').value})}).catch(()=>{});
 ['sName','sPrice','sOld','sEmoji','sDesc'].forEach(i=>$(i).value='');renderGrid();renderShops();renderStats();toast("Mahsulot joylandi ✓")}
 
 function renderStats(){const shops=[...new Set(products.map(p=>p.s))];
